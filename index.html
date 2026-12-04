@@ -337,7 +337,7 @@ body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
 <section id="home">
   <h1>EO Hokkaidoクリパクイズ</h1>
   <p class="msg" id="homeMsg"></p>
-  <div class="row"><button class="btn" id="newSet">＋ 問題セットを作る</button><span class="btn ghost file">セットを読み込む<input type="file" id="impFile" accept="application/json,.json"></span><button class="btn ghost" id="bkOpen">🗂 バックアップから復元</button></div>
+  <div class="row"><button class="btn" id="newSet">＋ 問題セットを作る</button><span class="btn ghost file">セットを読み込む<input type="file" id="impFile" accept="application/json,.json"></span><button class="btn ghost" id="bkOpen">🗂 バックアップから復元</button><button class="btn ghost" id="impOpen">📥 他のアプリから問題を取り込む</button></div>
   <div class="box gen" style="margin-top:14px">
     <b>✨ テーマから問題を自動生成（10問）</b>
     <div class="row" style="margin-top:8px"><input type="text" id="genTheme" maxlength="40" style="flex:1;min-width:180px" placeholder="例：日本の城、昭和の流行、会社の忘年会あるある"><button class="btn" id="genGo">10問つくる</button></div>
@@ -430,7 +430,7 @@ body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
   </div>
 </section>
 
-<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.44</p>
+<p class="note" style="text-align:center;margin-top:24px;opacity:.4">ver.45</p>
 </div>
 
 <p class="msg hide" id="errBar" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#000c;padding:8px 12px;border-radius:10px"></p>
@@ -442,6 +442,9 @@ body.hfit #hPlay>.qcard.qwimg .qimg{align-self:center;margin:2px 0 8px}
   <p class="note" id="nxInfo" style="margin:4px 0 0"></p>
   <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="nxKeep" style="width:22px;height:22px"> 得点を引き継ぐ（チェックなしなら0点から）</label>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost" id="nxCancel">やめる</button><button class="btn" id="nxGo">このセットで始める</button></div></div></div>
+<div class="modal hide" id="impBox"><div><h2 style="margin-top:0">他のアプリから問題を取り込む</h2>
+  <p class="note" style="margin:0 0 8px">このブラウザで使っている別のクイズアプリ（同じアドレスの仲間）に保存された問題セットを、このアプリにコピーします。元のアプリの問題は消えません。画像・動画もそのままコピーされます。</p>
+  <div id="impList"></div><button class="btn wide" id="impClose">閉じる</button></div></div>
 <div class="modal hide" id="bkBox"><div><h2 style="margin-top:0">バックアップから復元</h2>
   <p class="note" style="margin:0 0 8px">問題セットを保存・削除するたびに、別の場所へ自動でコピーを残しています（1日1回の自動バックアップも）。復元しても今あるセットは消えません。</p>
   <ol class="list bklist" id="bkList"></ol><button class="btn wide" id="bkClose">閉じる</button></div></div>
@@ -476,6 +479,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const uid=()=>Math.random().toString(36).slice(2,10);
+const DBN="quizfest4";
 const isImg=s=>typeof s==="string"&&/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 const show=id=>{["home","editor","setup","host","player"].forEach(s=>$(s).classList.toggle("hide",s!==id));window.scrollTo({top:0})};
 let mqP=null;
@@ -571,7 +575,7 @@ const TR={
 /* ===== 保存（このブラウザのIndexedDB） ===== */
 function warnBar(t){let b=document.getElementById("warnBar");if(!t){if(b)b.remove();return}if(!b){b=document.createElement("div");b.id="warnBar";b.setAttribute("role","alert");document.body.prepend(b)}b.textContent=t}
 const IDB={db:null,mem:new Map(),
- open(){return new Promise(r=>{try{const q=indexedDB.open("quizfest4",2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("sets"))d.createObjectStore("sets",{keyPath:"id"});if(!d.objectStoreNames.contains("audio"))d.createObjectStore("audio")};
+ open(){return new Promise(r=>{try{const q=indexedDB.open(DBN,2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("sets"))d.createObjectStore("sets",{keyPath:"id"});if(!d.objectStoreNames.contains("audio"))d.createObjectStore("audio")};
   q.onblocked=()=>warnBar("古いバージョンの「EO Hokkaidoクリパクイズ」が別のタブで開いているため、保存した問題を読み込めません。ほかのタブのクイズ画面を閉じると自動で読み込みます（問題は消えていません）。");
   q.onsuccess=()=>{this.db=q.result;warnBar("");this.db.onversionchange=()=>{try{this.db.close()}catch(e){}this.db=null;warnBar("アプリが新しいバージョンに更新されました。このページを再読み込みしてください（保存した問題は消えません）。")};r()};
   q.onerror=()=>{warnBar("このブラウザでは問題を保存できません（プライベートモードやアプリ内ブラウザの可能性）。作った問題はページを閉じると消えるので、Safari や Chrome で開くか「書き出し」で保存してください。");r()}}catch(e){warnBar("このブラウザでは問題を保存できません。");r()}})},
@@ -647,6 +651,21 @@ const isOk=(c,a)=>Array.isArray(a)?Array.isArray(c)&&c.length===a.length&&c.ever
 const isPerm=c=>Array.isArray(c)&&c.length===4&&[0,1,2,3].every(i=>c.includes(i));
 const fmtOrd=c=>Array.isArray(c)?c.map(i=>i+1).join(" → "):String(c+1);
 const ciOf=q=>[0,1,2,3].map(i=>Array.isArray(q.ci)&&isImg(q.ci[i])?q.ci[i]:null);
+/* ===== 同じアドレスの別のクイズアプリ（quiz-fest など）から問題を取り込む ===== */
+const APPS=[["quizfest","最初のアプリ（…/quiz-fest/）"],["quizfest2","2つ目のアプリ（…/quiz-fest2/）"],["quizfest3","EO Hokkaido 1（…/eo-hokkaido-quiz/）"],["quizfest4","EO Hokkaido 2（…/eo-hokkaido-quiz2/）"]];
+async function otherSets(){let names=null;try{if(indexedDB.databases)names=(await indexedDB.databases()).map(d=>d.name)}catch(e){}
+  const out=[];for(const [db,label] of APPS){if(db===DBN)continue;if(names&&!names.includes(db))continue;
+    const sets=await new Promise(r=>{try{const q=indexedDB.open(db);q.onupgradeneeded=()=>{try{q.transaction.abort()}catch(e){}};q.onsuccess=()=>{const d=q.result;try{if(!d.objectStoreNames.contains("sets")){d.close();r([]);return}const g=d.transaction("sets").objectStore("sets").getAll();g.onsuccess=()=>{d.close();r(g.result||[])};g.onerror=()=>{d.close();r([])}}catch(e){try{d.close()}catch(_){}r([])}};q.onerror=()=>r([]);q.onblocked=()=>r([])}catch(e){r([])}});
+    const real=sets.filter(x=>x&&x.id&&Array.isArray(x.qs)&&x.qs.length&&!x.practice);if(real.length)out.push({db,label,sets:real})}return out}
+async function impShow(){$("impList").innerHTML=`<p class="note">読み込み中…</p>`;$("impBox").classList.remove("hide");const L=await otherSets();IMP=L;const have=new Set(SETS.map(s=>s.id));
+  $("impList").innerHTML=L.length?L.map((g,gi)=>`<h3 style="margin:10px 0 4px;font-size:16px">${esc(g.label)}</h3><ol class="list bklist">${g.sets.map((x,si)=>`<li><div><b>${esc(x.title||"無題のセット")}</b>（${x.qs.length}問）</div>${have.has(x.id)?`<span class="note">取り込み済み</span>`:`<button class="btn ghost" data-imp="${gi}:${si}">取り込む</button>`}</li>`).join("")}</ol>${g.sets.some(x=>!have.has(x.id))?`<button class="btn" data-impall="${gi}">ここにある問題をすべて取り込む</button>`:""}`).join("")
+   :`<p>このブラウザには、ほかのアプリで作った問題が見つかりませんでした。<br><span class="note">問題を作ったときと同じ端末・同じブラウザでこのページを開いてください。別の端末で作った問題は、そちらで「書き出し」→ こちらで「セットを読み込む」で移せます。</span></p>`}
+let IMP=[];
+$("impList").onclick=async e=>{const b=e.target.closest("[data-imp],[data-impall]");if(!b)return;let list=[];
+  if(b.dataset.impall!==undefined)list=IMP[+b.dataset.impall].sets;else{const [g,i]=b.dataset.imp.split(":").map(Number);list=[IMP[g].sets[i]]}
+  const have=new Set(SETS.map(s=>s.id));let n=0;for(const x of list){if(have.has(x.id))continue;await IDB.put({...x,updatedAt:Date.now()}).catch(()=>{});n++}
+  SETS=await IDB.all().catch(()=>SETS);renderSets();$("homeMsg").textContent=`${n}セットを取り込みました`;impShow()};
+$("impOpen").onclick=impShow;$("impClose").onclick=()=>$("impBox").classList.add("hide");
 /* ===== 自動バックアップ（別のデータベースに保存。問題を消してもここから戻せる） ===== */
 const BK={db:null,
  open(){if(this.db)return Promise.resolve(this.db);return new Promise(r=>{try{const q=indexedDB.open("quizfest4_backup",1);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("snaps")){const st=d.createObjectStore("snaps",{keyPath:"k",autoIncrement:true});st.createIndex("setId","setId")}};
